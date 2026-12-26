@@ -1,0 +1,10 @@
+{
+  "parameters": 253953,
+  "model_size_mb": 0.98,
+  "best_dev_telephony_eer_pct": 16.21,
+  "eval_2019_telephony_eer_pct": 33.75,
+  "eval_2019_telephony_acc_pct": 66.25,
+  "eval_2019_roc_auc": 0.7283,
+  "recommended_threshold": 0.9232,
+  "avg_cpu_latency_ms": 4.19
+}
