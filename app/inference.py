@@ -61,8 +61,9 @@ class VoxFilterPredictor:
 
         audio = standardize_audio(np.asarray(waveform, dtype=np.float32), int(sr))
         features = extract_lfcc(audio)
-        if features.shape != (40, 100):
-            raise ValueError(f"Expected LFCC shape (40, 100), got {features.shape}")
+        features = np.asarray(features, dtype=np.float32)
+        if features.ndim != 2 or features.shape[0] != 60 or features.shape[1] < 16:
+            raise ValueError(f"Expected LFCC shape (60, >=16), got {features.shape}")
 
         if self.torch_ready and self.model is not None and not self.using_dummy_weights:
             assert torch is not None
