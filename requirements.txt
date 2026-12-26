@@ -1,0 +1,13 @@
+torch
+numpy
+scipy
+librosa
+soundfile
+sounddevice
+scikit-learn
+fastapi
+uvicorn
+python-multipart
+streamlit
+matplotlib
+requests
