@@ -18,7 +18,7 @@ from src.features import SAMPLE_RATE
 API_URL = "http://127.0.0.1:8000"
 
 st.set_page_config(page_title="VoxFilter Live Console", layout="wide")
-st.title("VoxFilter — Track B Live Console")
+st.title("VoxFilter — Live Console")
 
 if "logs" not in st.session_state:
     st.session_state.logs: List[Dict[str, Any]] = []
