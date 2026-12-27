@@ -2,15 +2,14 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-import librosa
 import numpy as np
 
 from src.features import DURATION_SEC, NUM_SAMPLES, SAMPLE_RATE, extract_lfcc
 
 DEFAULT_WEIGHTS_PATH = Path("models/voxfilter_1dcnn.pt")
-SPOOF_THRESHOLD = 0.65       # Red Deepfake alert cutoff
-UNCERTAIN_THRESHOLD = 0.50   # Borderline zone (0.50 - 0.64 -> Uncertain / Retry)
-MIN_ACTIVE_RMS = 0.0025      # Catches single words like "hello" while blocking silence
+SPOOF_THRESHOLD = 0.55       # Balanced Deepfake cutoff
+UNCERTAIN_THRESHOLD = 0.50   # Small buffer zone (0.50 - 0.54)
+MIN_ACTIVE_RMS = 0.0025      # Catches short words ("hello") while blocking silence
 MIN_SPEECH_PEAK = 0.010      # Minimum peak amplitude to reject room hum
 
 try:
@@ -93,7 +92,7 @@ class VoxFilterPredictor:
         active_rms = _active_speech_rms(wav, int(sr))
         peak = float(np.max(np.abs(wav))) if len(wav) > 0 else 0.0
 
-        # Block silence / room hum without blocking short words like "hello"
+        # Block silence / room hum without altering the waveform
         if active_rms < MIN_ACTIVE_RMS or peak < MIN_SPEECH_PEAK:
             print(f"[VoxFilter] SILENCE BLOCKED | active_rms={active_rms:.4f} | peak={peak:.4f}")
             return {
@@ -108,11 +107,7 @@ class VoxFilterPredictor:
                 "samples_processed": NUM_SAMPLES,
             }
 
-        # Trim silence around short words (down to 0.2s) before LFCC extraction
-        trimmed, _ = librosa.effects.trim(wav, top_db=25, frame_length=256, hop_length=64)
-        if len(trimmed) >= int(sr * 0.20):
-            wav = trimmed
-
+        # Pass untrimmed waveform straight to LFCC extraction (matches Colab training 100%)
         features = np.asarray(extract_lfcc(wav, int(sr)), dtype=np.float32)
         if features.ndim != 2 or features.shape[0] != 60 or features.shape[1] < 16:
             raise ValueError(f"Expected LFCC shape (60, >=16), got {features.shape}")
