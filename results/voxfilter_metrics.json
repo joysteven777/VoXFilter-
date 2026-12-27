@@ -1,10 +1,13 @@
 {
-  "parameters": 253953,
-  "model_size_mb": 0.98,
-  "best_dev_telephony_eer_pct": 16.21,
-  "eval_2019_telephony_eer_pct": 33.75,
-  "eval_2019_telephony_acc_pct": 66.25,
-  "eval_2019_roc_auc": 0.7283,
-  "recommended_threshold": 0.9232,
-  "avg_cpu_latency_ms": 4.19
+  "sample_rate": 8000,
+  "duration_sec": 3.0,
+  "threshold": 0.5,
+  "test_accuracy_pct": 89.79,
+  "test_eer_pct": 8.61,
+  "test_roc_auc": 0.9709,
+  "real_voice_acc_pct": 95.48,
+  "in_the_wild_fake_acc_pct": 86.03,
+  "unseen_modern_tts_acc_pct": 84.81,
+  "model_size_mb": 1.45,
+  "cpu_latency_ms": 2.45
 }

@@ -1,55 +1,68 @@
 import io
-from typing import Iterator, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import librosa
 import numpy as np
 import sounddevice as sd
 import soundfile as sf
 
-from src.features import NUM_SAMPLES, SAMPLE_RATE, standardize_audio
+from src.features import DURATION_SEC, NUM_SAMPLES, SAMPLE_RATE
 
 
 def list_input_devices() -> List[Tuple[int, str]]:
-    devices = sd.query_devices()
-    results: List[Tuple[int, str]] = []
-    for idx, dev in enumerate(devices):
-        if int(dev.get("max_input_channels", 0)) > 0:
-            results.append((idx, str(dev.get("name", f"Device {idx}"))))
-    return results
+    """Return available audio input devices as (index, name)."""
+    devices = []
+    for idx, dev in enumerate(sd.query_devices()):
+        if dev.get("max_input_channels", 0) > 0:
+            devices.append((idx, str(dev.get("name", f"Device {idx}"))))
+    return devices
 
 
-def record_one_second(device: Optional[int] = None) -> np.ndarray:
+def record_audio(
+    duration_sec: float = DURATION_SEC,
+    sr: int = SAMPLE_RATE,
+    device: Optional[int] = None,
+) -> np.ndarray:
+    """Record mono float32 audio from the microphone."""
+    n_samples = int(sr * duration_sec)
     recording = sd.rec(
-        frames=NUM_SAMPLES,
-        samplerate=SAMPLE_RATE,
+        n_samples,
+        samplerate=sr,
         channels=1,
         dtype="float32",
         device=device,
     )
     sd.wait()
-    return standardize_audio(np.squeeze(recording), SAMPLE_RATE)
+    return np.asarray(recording[:, 0], dtype=np.float32)
 
 
-def chunk_wav_bytes(wav_bytes: bytes) -> Iterator[np.ndarray]:
-    waveform, sr = sf.read(io.BytesIO(wav_bytes), dtype="float32", always_2d=False)
-    audio = np.asarray(waveform, dtype=np.float32)
-    if audio.ndim > 1:
-        audio = np.mean(audio, axis=-1)
-
-    if int(sr) != SAMPLE_RATE and audio.size > 0:
-        audio = librosa.resample(audio, orig_sr=int(sr), target_sr=SAMPLE_RATE).astype(np.float32)
-
-    if audio.size == 0:
-        yield np.zeros(NUM_SAMPLES, dtype=np.float32)
-        return
-
-    for start in range(0, audio.shape[0], NUM_SAMPLES):
-        yield standardize_audio(audio[start : start + NUM_SAMPLES], SAMPLE_RATE)
+def record_one_second(device: Optional[int] = None) -> np.ndarray:
+    """Backward-compatible helper that records one model window (3s at 8 kHz)."""
+    return record_audio(duration_sec=DURATION_SEC, sr=SAMPLE_RATE, device=device)
 
 
 def waveform_to_wav_bytes(waveform: np.ndarray, sr: int = SAMPLE_RATE) -> bytes:
-    chunk = standardize_audio(np.asarray(waveform, dtype=np.float32), int(sr))
+    """Encode a mono float32 waveform into WAV bytes."""
     buf = io.BytesIO()
-    sf.write(buf, chunk, samplerate=SAMPLE_RATE, format="WAV", subtype="PCM_16")
-    buf.seek(0)
-    return buf.read()
+    sf.write(buf, np.asarray(waveform, dtype=np.float32), sr, format="WAV", subtype="PCM_16")
+    return buf.getvalue()
+
+
+def chunk_wav_bytes(raw_bytes: bytes) -> List[np.ndarray]:
+    """Decode WAV bytes, resample to 8 kHz mono, and split into 3-second chunks."""
+    wav, sr = sf.read(io.BytesIO(raw_bytes), dtype="float32", always_2d=False)
+    wav = np.asarray(wav, dtype=np.float32)
+    if wav.ndim > 1:
+        wav = np.mean(wav, axis=-1)
+    if int(sr) != SAMPLE_RATE:
+        wav = librosa.resample(wav, orig_sr=int(sr), target_sr=SAMPLE_RATE)
+
+    if len(wav) <= NUM_SAMPLES:
+        return [wav]
+
+    chunks = []
+    for start in range(0, len(wav), NUM_SAMPLES):
+        seg = wav[start : start + NUM_SAMPLES]
+        if len(seg) >= SAMPLE_RATE // 2:
+            chunks.append(seg)
+    return chunks if chunks else [wav]
